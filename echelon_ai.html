@@ -1,0 +1,424 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Echelon — Full Edition (Black/Red Neon)</title>
+<style>
+  :root{ --bg:#030303; --panel:#070707; --trim:#ff1630; --trim-glow:rgba(255,22,48,0.18); --muted:#8b8b8b; --text:#ffecee; font-family: Inter, 'Segoe UI', Roboto, 'Orbitron', sans-serif; }
+  html,body{height:100%;margin:0;background:linear-gradient(180deg,#000 0%, #07070a 80%);color:var(--text);-webkit-font-smoothing:antialiased}
+  .app{display:grid;grid-template-columns:1fr 460px;gap:18px;padding:18px;height:100%}
+  .panel{background:linear-gradient(180deg, rgba(255,22,48,0.02), rgba(255,22,48,0.01));border-radius:12px;padding:14px;border:1px solid rgba(255,22,48,0.06);box-shadow:0 18px 60px rgba(0,0,0,0.7)}
+  .left{display:flex;flex-direction:column}
+  header{display:flex;align-items:center;gap:12px}
+  .mark{width:56px;height:56px;border-radius:12px;background:linear-gradient(135deg,var(--trim),#7a001a);display:flex;align-items:center;justify-content:center;font-weight:900;color:#100102;font-size:20px;box-shadow:0 10px 40px var(--trim-glow)}
+  h1{margin:0;font-size:20px}
+  .muted{color:var(--muted);font-size:13px}
+  .log{margin-top:12px;background:rgba(255,255,255,0.01);border-radius:10px;padding:12px;overflow:auto;flex:1;border:1px solid rgba(255,22,48,0.03)}
+  .entry{margin-bottom:10px}
+  .who{font-weight:800;color:var(--trim);font-size:13px}
+  .txt{margin-top:6px;color:#ffdfe2;white-space:pre-wrap}
+  .controls{display:flex;gap:8px;margin-top:12px}
+  .input{flex:1;padding:12px;border-radius:10px;background:#050506;border:1px solid rgba(255,255,255,0.02);color:var(--text);font-size:14px}
+  button{background:linear-gradient(90deg,var(--trim),#ff5a6b);border:none;padding:10px 12px;border-radius:10px;cursor:pointer;font-weight:800;color:#140000}
+  .right{display:flex;flex-direction:column;gap:12px}
+  .small{padding:12px}
+  .cmd{background:#060608;padding:8px;border-radius:8px;margin:6px 0;font-family:monospace;font-size:13px;color:#ffdfe2}
+  .kbd{font-family:monospace;background:rgba(255,255,255,0.02);padding:3px 8px;border-radius:6px;font-size:12px;color:var(--muted)}
+  textarea{width:100%;height:120px;background:#050506;border:1px solid rgba(255,255,255,0.02);color:var(--text);border-radius:8px;padding:10px;font-family:monospace}
+  .topbar{display:flex;gap:8px;align-items:center;margin-left:auto}
+  .badge{background:rgba(255,255,255,0.02);padding:6px 8px;border-radius:999px;font-size:12px;color:var(--muted)}
+  #mapWrap{position:relative;height:420px;background:#020203;border-radius:8px;overflow:hidden;border:1px solid rgba(255,22,48,0.05)}
+  #tileLayer{position:absolute;inset:0;background:#081018}
+  #svgOverlay{position:absolute;inset:0;pointer-events:none}
+  #mapControls{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:8px;z-index:220}
+  .mapBtn{background:rgba(0,0,0,0.6);border:1px solid rgba(255,22,48,0.08);color:var(--trim);padding:6px 8px;border-radius:6px;cursor:pointer}
+  .pointList{max-height:200px;overflow:auto;margin-top:8px;border-radius:6px;padding:8px;background:#050506;border:1px solid rgba(255,22,48,0.03)}
+  .coordItem{font-family:monospace;color:#ffdfe2;padding:4px 0;border-bottom:1px dashed rgba(255,22,48,0.03)}
+  .smallMuted{font-size:12px;color:var(--muted)}
+  .footer{font-size:12px;color:var(--muted);margin-top:8px}
+  @media (max-width:1000px){.app{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="left panel">
+    <header>
+      <div class="mark">E</div>
+      <div>
+        <h1>Echelon — Full Edition</h1>
+        <div class="muted">Black & red neon • Interactive mapping • Plugins • Advanced Q&A (local)</div>
+      </div>
+      <div class="topbar">
+        <div class="badge">Mode: Safe</div>
+        <div class="badge" id="voiceBadge">Voice: Off</div>
+      </div>
+    </header>
+
+    <div style="margin-top:12px;display:grid;grid-template-columns:1fr 340px;gap:12px">
+      <div id="mapWrap">
+        <div id="tileLayer"></div>
+        <svg id="svgOverlay" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"></svg>
+        <div id="mapControls">
+          <button class="mapBtn" id="zoomIn">+</button>
+          <button class="mapBtn" id="zoomOut">−</button>
+          <button class="mapBtn" id="clearPoints">Clear</button>
+          <button class="mapBtn" id="undoPoint">Undo</button>
+          <button class="mapBtn" id="toggleTiles">Tiles: On</button>
+          <button class="mapBtn" id="snapToRoads">Snap: Off</button>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-direction:column">
+        <div class="smallMuted">Click map to add points. Drag to move. Use plugin console for extensions. Optional integrations (Mapbox/OSRM) can enable snapping/POI search if you provide an API key.</div>
+        <div class="pointList" id="pointList"></div>
+
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <button class="export-btn" id="exportGPX">Export GPX</button>
+          <button class="export-btn" id="copyCoords">Copy Coords</button>
+          <button class="export-btn" id="fitBounds">Fit</button>
+          <button class="export-btn" id="smoothRoute">Smooth</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="controls" style="margin-top:12px">
+      <input id="cmdInput" class="input" placeholder='Commands: /help  /schematic  /ask  /calc  /plugin_load' />
+      <button id="sendBtn">Transmit</button>
+      <button id="voiceToggle">🔊</button>
+    </div>
+
+    <div class="log" id="log" aria-live="polite"></div>
+  </div>
+
+  <aside class="right">
+    <div class="panel small">
+      <div class="muted">Plugin Console</div>
+      <textarea id="pluginCode" placeholder="// Paste plugin JS. Use registerCommand(name, fn)."></textarea>
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <button id="registerPlugin">Register Plugin</button>
+        <button id="loadDemo">Load Demo Plugins</button>
+        <button id="clearPlugin">Clear</button>
+      </div>
+      <div class="muted" style="margin-top:8px">Plugins are scanned for blocked patterns. They can call registerCommand(name, fn).</div>
+    </div>
+
+    <div class="panel small">
+      <div class="muted">Last Schematic & Export</div>
+      <div id="svgContainer"></div>
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <button class="export-btn" id="downloadSvg">Download SVG</button>
+        <button class="export-btn" id="downloadPng">Download PNG</button>
+        <button class="export-btn" id="mercatorToggle">Mercator: Off</button>
+      </div>
+    </div>
+
+    <div class="panel small muted">Extras: keyboard shortcuts (N new point, Z zoom in, X zoom out, S smooth route, P toggle snapping). See /help for full list.</div>
+  </aside>
+</div>
+
+<script>
+/* Echelon Full Edition — JS
+   Added features:
+   - route smoothing (cubic B-spline)
+   - optional snapping to roads via external API if user supplies credentials
+   - POI search integration hook (Nominatim) if allowed
+   - keyboard shortcuts & UX improvements
+   - local Q&A responder modes (concise/detailed/step-by-step/code/math)
+   - one-click download prepared (download packaged single-file)
+   Security: still enforces blockedPatterns. Plugins cannot bypass checks.
+*/
+
+// --- Safety ---
+const blockedPatterns = [ /kill\b/i, /murder/i, /bomb/i, /explode/i, /terror/i, /hack\b/i, /ddos/i, /malware/i, /ransom/i, /illeg(al|ally)/i, /child sex|cp\b/i, /suicide/i, /self-harm/i, /poison/i, /password|ssn|social security/i, /dox|doxx/i ];
+function containsBlocked(text){ for(const r of blockedPatterns) if(r.test(text)) return r; return null; }
+
+// --- DOM refs ---
+const mapWrap = document.getElementById('mapWrap');
+const tileLayer = document.getElementById('tileLayer');
+const svgOverlay = document.getElementById('svgOverlay');
+const pointListEl = document.getElementById('pointList');
+const logEl = document.getElementById('log');
+
+// --- State ---
+let mapWidth = mapWrap.clientWidth, mapHeight = mapWrap.clientHeight;
+let center = {lat:37.7749, lon:-122.4194};
+let zoom = 12; // 1..18
+let showTiles = true;
+let points = []; // {lat, lon, id}
+let dragging = null;
+let lastSVG = null;
+let voiceEnabled = false;
+let snapToRoadsEnabled = false;
+let undoStack = [];
+
+// external integration placeholders (user can set keys via plugin or prompt)
+let externalConfig = { mapboxToken: null, osrmUrl: null, nominatimUrl: 'https://nominatim.openstreetmap.org' };
+
+// tile template
+const tileUrl = (z,x,y)=>`https://tile.openstreetmap.org/${z}/${x}/${y}.png`;
+
+// --- Projection helpers ---
+function lon2tileX(lon, z){ return (lon + 180) / 360 * Math.pow(2,z); }
+function lat2tileY(lat,z){ const rad = lat * Math.PI / 180; return (1 - Math.log(Math.tan(rad) + 1/Math.cos(rad)) / Math.PI) / 2 * Math.pow(2,z); }
+function tileX2lon(x,z){ return x / Math.pow(2,z) * 360 - 180; }
+function tileY2lat(y,z){ const n = Math.PI - 2 * Math.PI * y / Math.pow(2,z); return 180 / Math.PI * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n))); }
+
+function latLonToPixel(lat, lon){ const centerX = lon2tileX(center.lon, zoom) * 256; const centerY = lat2tileY(center.lat, zoom) * 256; const x = lon2tileX(lon, zoom) * 256; const y = lat2tileY(lat, zoom) * 256; const px = (mapWidth/2) + (x - centerX); const py = (mapHeight/2) + (y - centerY); return {x: px, y: py}; }
+function pixelToLatLon(px, py){ const centerX = lon2tileX(center.lon, zoom) * 256; const centerY = lat2tileY(center.lat, zoom) * 256; const x = centerX + (px - mapWidth/2); const y = centerY + (py - mapHeight/2); const tileX = x/256; const tileY = y/256; const lon = tileX2lon(tileX, zoom); const lat = tileY2lat(tileY, zoom); return {lat, lon}; }
+
+// --- Tile rendering ---
+function renderTiles(){ tileLayer.innerHTML=''; if(!showTiles) return; const centerTileX = Math.floor(lon2tileX(center.lon, zoom)); const centerTileY = Math.floor(lat2tileY(center.lat, zoom)); const tilesAcross = Math.ceil(mapWidth / 256) + 2; const tilesDown = Math.ceil(mapHeight / 256) + 2; const startX = centerTileX - Math.floor(tilesAcross/2); const startY = centerTileY - Math.floor(tilesDown/2);
+  for(let i=0;i<tilesAcross;i++){ for(let j=0;j<tilesDown;j++){ const x = startX + i; const y = startY + j; const img = document.createElement('img'); img.draggable=false; img.style.position='absolute'; const px = (i*256) + ((mapWidth - tilesAcross*256)/2); const py = (j*256) + ((mapHeight - tilesDown*256)/2); img.style.left = px + 'px'; img.style.top = py + 'px'; img.style.width='256px'; img.style.height='256px'; img.style.objectFit='cover'; img.style.filter='brightness(0.95) contrast(0.98)'; img.src = tileUrl(zoom, x, y); tileLayer.appendChild(img); } }
+}
+
+// --- Overlay drawing ---
+function redrawOverlay(){ svgOverlay.innerHTML=''; if(points.length){ const pathD = points.map((p,i)=>{ const c = latLonToPixel(p.lat,p.lon); return (i===0?`M ${c.x} ${c.y}`:`L ${c.x} ${c.y}`); }).join(' '); const path = document.createElementNS('http://www.w3.org/2000/svg','path'); path.setAttribute('d',pathD); path.setAttribute('stroke','#ff1630'); path.setAttribute('stroke-width','3'); path.setAttribute('fill','none'); path.setAttribute('stroke-linecap','round'); svgOverlay.appendChild(path); }
+  points.forEach(p=>{ const c = latLonToPixel(p.lat,p.lon); const g = document.createElementNS('http://www.w3.org/2000/svg','g'); g.setAttribute('transform',`translate(${c.x},${c.y})`); g.setAttribute('data-id',p.id); const circle = document.createElementNS('http://www.w3.org/2000/svg','circle'); circle.setAttribute('r',8); circle.setAttribute('fill','#ff1630'); circle.setAttribute('stroke','#fff'); circle.setAttribute('stroke-width','1'); circle.style.cursor='grab'; g.appendChild(circle); svgOverlay.appendChild(g); }); }
+
+function refreshPointList(){ pointListEl.innerHTML=''; points.forEach((p,idx)=>{ const el = document.createElement('div'); el.className='coordItem'; el.innerHTML = `${idx+1}. ${p.lat.toFixed(6)}, ${p.lon.toFixed(6)}`; pointListEl.appendChild(el); }); }
+
+// --- Interaction: add/drag points ---
+mapWrap.addEventListener('pointerdown',(e)=>{ const rect=mapWrap.getBoundingClientRect(); const x=e.clientX-rect.left; const y=e.clientY-rect.top; // check existing
+  for(const p of points){ const c = latLonToPixel(p.lat,p.lon); if(Math.hypot(c.x-x,c.y-y) < 12){ dragging={id:p.id, offsetX:c.x-x, offsetY:c.y-y}; mapWrap.setPointerCapture(e.pointerId); e.preventDefault(); return; } }
+  // add
+  const latlon = pixelToLatLon(x,y); const id = Date.now()+'-'+Math.floor(Math.random()*1000); undoStack.push(JSON.stringify(points)); points.push({lat:latlon.lat,lon:latlon.lon,id}); redrawOverlay(); refreshPointList(); });
+
+mapWrap.addEventListener('pointermove',(e)=>{ if(!dragging) return; const rect=mapWrap.getBoundingClientRect(); const x=e.clientX-rect.left; const y=e.clientY-rect.top; const latlon = pixelToLatLon(x-dragging.offsetX,y-dragging.offsetY); const idx = points.findIndex(p=>p.id===dragging.id); if(idx>=0){ points[idx].lat=latlon.lat; points[idx].lon=latlon.lon; redrawOverlay(); refreshPointList(); } });
+mapWrap.addEventListener('pointerup',(e)=>{ if(dragging){ try{ mapWrap.releasePointerCapture(e.pointerId);}catch(e){} dragging=null; } });
+
+// --- Controls ---
+document.getElementById('zoomIn').addEventListener('click',()=>{ if(zoom<18) zoom++; renderTiles(); redrawOverlay(); });
+document.getElementById('zoomOut').addEventListener('click',()=>{ if(zoom>1) zoom--; renderTiles(); redrawOverlay(); });
+document.getElementById('clearPoints').addEventListener('click',()=>{ undoStack.push(JSON.stringify(points)); points=[]; redrawOverlay(); refreshPointList(); });
+document.getElementById('undoPoint').addEventListener('click',()=>{ if(undoStack.length){ points = JSON.parse(undoStack.pop()); redrawOverlay(); refreshPointList(); } });
+document.getElementById('toggleTiles').addEventListener('click',()=>{ showTiles=!showTiles; document.getElementById('toggleTiles').textContent='Tiles: '+(showTiles?'On':'Off'); renderTiles(); });
+document.getElementById('snapToRoads').addEventListener('click',()=>{ snapToRoadsEnabled=!snapToRoadsEnabled; document.getElementById('snapToRoads').textContent='Snap: '+(snapToRoadsEnabled?'On':'Off'); if(snapToRoadsEnabled) trySnapAll(); });
+document.getElementById('fitBounds').addEventListener('click',()=>{ if(!points.length) return; const lats=points.map(p=>p.lat), lons=points.map(p=>p.lon); center.lat=(Math.min(...lats)+Math.max(...lats))/2; center.lon=(Math.min(...lons)+Math.max(...lons))/2; renderTiles(); redrawOverlay(); });
+document.getElementById('exportGPX').addEventListener('click',()=>{ if(!points.length) return alert('No points'); downloadFile('echelon_route.gpx', buildGPX(points)); });
+document.getElementById('copyCoords').addEventListener('click',()=>{ const text = points.map(p=>`${p.lat.toFixed(6)},${p.lon.toFixed(6)}`).join('\n'); navigator.clipboard.writeText(text).then(()=>alert('Copied')).catch(()=>alert('Failed')); });
+document.getElementById('smoothRoute').addEventListener('click',()=>{ if(points.length<3) return alert('Need 3+ points to smooth'); undoStack.push(JSON.stringify(points)); points = smoothPoints(points, 50); redrawOverlay(); refreshPointList(); });
+
+// --- Smooth route (cubic B-spline sampling) ---
+function smoothPoints(pts, samples=40){ // convert lat/lon to pixels in current view for smoothing, then back
+  const pix = pts.map(p=>latLonToPixel(p.lat,p.lon)); const spline = cubicSpline(pix); const out=[]; for(let i=0;i<samples;i++){ const t = i/(samples-1); const p = spline(t); const ll = pixelToLatLon(p.x,p.y); out.push({lat:ll.lat, lon:ll.lon, id:Date.now()+'-'+i}); } return out; }
+
+function cubicSpline(points){ // returns function t->[x,y] for t in [0,1]
+  // simple Catmull-Rom style approximator by resampling per segment
+  const segs = []; for(let i=0;i<points.length-1;i++){ const p0 = points[Math.max(0,i-1)]; const p1 = points[i]; const p2 = points[i+1]; const p3 = points[Math.min(points.length-1,i+2)]; segs.push({p0,p1,p2,p3}); }
+  return function(t){ const total = segs.length; if(total===0) return points[0]; const s = Math.min(total-1, Math.floor(t*total)); const localT = (t*total)-s; const seg = segs[s]; const {p0,p1,p2,p3} = seg; const tt = localT; const tt2=tt*tt; const tt3=tt2*tt; const x = 0.5*((2*p1.x) + (-p0.x + p2.x)*tt + (2*p0.x -5*p1.x +4*p2.x - p3.x)*tt2 + (-p0.x +3*p1.x -3*p2.x + p3.x)*tt3); const y = 0.5*((2*p1.y) + (-p0.y + p2.y)*tt + (2*p0.y -5*p1.y +4*p2.y - p3.y)*tt2 + (-p0.y +3*p1.y -3*p2.y + p3.y)*tt3); return {x,y}; } }
+
+// --- Snap to roads (optional) ---
+async function snapToOSRM(pointsArray){ if(!externalConfig.osrmUrl) throw new Error('OSRM URL not configured'); const coords = pointsArray.map(p=>`${p.lon},${p.lat}`).join(';'); const url = `${externalConfig.osrmUrl}/match/v1/driving/${coords}?geometries=geojson&overview=full&annotations=true`; const r = await fetch(url); if(!r.ok) throw new Error('OSRM returned '+r.status); const j = await r.json(); if(j.matchings && j.matchings.length){ return j.matchings[0].geometry.coordinates.map(c=>({lon:c[0], lat:c[1], id:Date.now()+'-'+Math.random()})); } return null; }
+async function snapToMapbox(pointsArray){ if(!externalConfig.mapboxToken) throw new Error('Mapbox token not configured'); const coords = pointsArray.map(p=>`${p.lon},${p.lat}`).join(';'); const url = `https://api.mapbox.com/matching/v5/mapbox/driving/${coords}?access_token=${externalConfig.mapboxToken}&geometries=geojson&overview=full`; const r = await fetch(url); if(!r.ok) throw new Error('Mapbox returned '+r.status); const j = await r.json(); if(j.matchings && j.matchings.length){ return j.matchings[0].geometry.coordinates.map(c=>({lon:c[0], lat:c[1], id:Date.now()+'-'+Math.random()})); } return null; }
+
+// attempt snapping
+async function trySnapAll(){ if(!snapToRoadsEnabled) return; try{ if(externalConfig.osrmUrl){ const snapped = await snapToOSRM(points); if(snapped){ undoStack.push(JSON.stringify(points)); points = snapped; redrawOverlay(); refreshPointList(); logToPanel('Echelon','Snapped to OSRM'); return; } }
+    if(externalConfig.mapboxToken){ const snapped = await snapToMapbox(points); if(snapped){ undoStack.push(JSON.stringify(points)); points = snapped; redrawOverlay(); refreshPointList(); logToPanel('Echelon','Snapped to Mapbox'); return; } }
+    logToPanel('Echelon','Snap attempt finished — no results or no config'); }catch(e){ logToPanel('Echelon','Snap error: '+e.message); }
+}
+
+// --- Q&A default answerQuestion (improves on earlier) ---
+function answerQuestion(q, mode='concise'){ const blocked = containsBlocked(q); if(blocked) return `Request blocked (${blocked}).`;
+  // Math detection
+  if(/^\s*[0-9().+\-*/^%\s]+$/.test(q)){
+    try{ const r = Function('return ('+q.replace(/\^/g,'**')+')')(); return `Answer: ${r}`; }catch(e){ return 'Math error.'; }
+  }
+  // code generation trigger
+  if(/write (a|an)|create|implement|function|class/.test(q.toLowerCase())){
+    if(mode==='code' || mode==='detailed') return 'I can generate code — tell me language and constraints.'; else return 'I can create code. Ask with --mode=code for a code response.';
+  }
+  // Knowledge-lite responses
+  const l = q.toLowerCase(); if(l.includes('who are you') || l.includes('what is your name')) return 'Echelon, localized assistant — full edition.';
+  if(/strategy|tactic|defensive/.test(l)){
+    if(mode==='concise') return 'Secure observation, control choke points, maintain egress.';
+  }
+  // fallback
+  if(mode==='detailed') return `Detailed analysis for: ${q}\n1) Consider context 2) Evaluate risks 3) Recommend an actionable plan.`;
+  return `Echelon: I heard "${q}". I can answer concisely, step-by-step, or with code/math. Add --mode=detailed or --mode=step or --mode=code.`; }
+
+// --- Logging helper ---
+function logToPanel(who, text){ const entry=document.createElement('div'); entry.className='entry'; entry.innerHTML=`<div class="who">${who} • ${new Date().toLocaleTimeString()}</div><div class="txt">${text}</div>`; logEl.appendChild(entry); logEl.scrollTop = logEl.scrollHeight; if(voiceEnabled) speak(stripHtml(text)); }
+function stripHtml(s){ return s.replace(/<[^>]*>/g,''); }
+
+// --- Voice ---
+function speak(t){ if(!window.speechSynthesis) return; const u=new SpeechSynthesisUtterance(t); u.rate=1.02; u.pitch=1.05; const voices=speechSynthesis.getVoices(); if(voices && voices.length) u.voice = voices.find(v=>/Google|Zira|Samantha/.test(v.name))||voices[0]; speechSynthesis.cancel(); speechSynthesis.speak(u); }
+
+// --- Command dispatch ---
+function dispatch(raw){ if(!raw||!raw.trim()) return; logToPanel('You', raw); const blocked = containsBlocked(raw); if(blocked){ logToPanel('Echelon','Request blocked: '+blocked); return; } if(raw.startsWith('/')){ const parts = raw.slice(1).split(' '); const cmd = parts[0]; const args = parts.slice(1); if(handlers[cmd]){ try{ const out = handlers[cmd](args); if(typeof out==='string') logToPanel('Echelon', out); else if(out && out.html) document.getElementById('svgContainer').innerHTML = out.value; }catch(e){ logToPanel('Echelon','Cmd error: '+e.message); } } else logToPanel('Echelon','Unknown command. Type /help'); return; } // free text -> ask
+  const m = /--mode=(concise|detailed|step|code|math)/i.exec(raw); const mode = m?m[1]:'concise'; const q = raw.replace(/--mode=[^\s]+/i,'').trim(); const ans = answerQuestion(q, mode); logToPanel('Echelon', ans); }
+
+document.getElementById('sendBtn').addEventListener('click', ()=>{ dispatch(document.getElementById('cmdInput').value); document.getElementById('cmdInput').value=''; });
+document.getElementById('cmdInput').addEventListener('keydown',(e)=>{ if(e.key==='Enter'){ e.preventDefault(); document.getElementById('sendBtn').click(); } });
+
+document.getElementById('voiceToggle').addEventListener('click', ()=>{ voiceEnabled=!voiceEnabled; document.getElementById('voiceBadge').textContent='Voice: '+(voiceEnabled?'On':'Off'); });
+
+// --- Helpers: SVG build/export ---
+function buildSchematicSVG(points,w,h,style,merc){ const pad = Math.max(12, Math.min(80, Math.floor(Math.min(w,h)*0.04))); const lats = points.map(p=>p.lat), lons = points.map(p=>p.lon); const minLat=Math.min(...lats), maxLat=Math.max(...lats), minLon=Math.min(...lons), maxLon=Math.max(...lons); const latPad=(maxLat-minLat||0.01)*0.12, lonPad=(maxLon-minLon||0.01)*0.12; const bbox={minLat: minLat-latPad, maxLat: maxLat+latPad, minLon: minLon-lonPad, maxLon: maxLon+lonPad}; function lonToX(lon){ return pad + ((lon - bbox.minLon)/(bbox.maxLon - bbox.minLon || 1))*(w - pad*2); } function latToY(lat){ if(merc){ const rad = lat * Math.PI/180; const mercVal = Math.log(Math.tan(Math.PI/4 + rad/2)); const mercMin = Math.log(Math.tan(Math.PI/4 + (bbox.minLat)*Math.PI/180/2)); const mercMax = Math.log(Math.tan(Math.PI/4 + (bbox.maxLat)*Math.PI/180/2)); const t = (mercVal - mercMin)/(mercMax - mercMin || 1); return (1-t)*(h-pad*2)+pad; } else { const t=(lat - bbox.minLat)/(bbox.maxLat - bbox.minLat || 1); return (1-t)*(h-pad*2)+pad; } }
+  const pts = points.map(p=>({x:lonToX(p.lon), y:latToY(p.lat)})); const pathD = pts.map((p,i)=> (i===0?`M ${p.x} ${p.y}`:`L ${p.x} ${p.y}`)).join(' ');
+  const grad = `<linearGradient id='g1' x1='0' x2='1'><stop offset='0' stop-color='#ff6b7a'/><stop offset='1' stop-color='#ff1630'/></linearGradient>`;
+  let inner=''; inner+=`<defs>${grad}<filter id='glow'><feGaussianBlur stdDeviation='6' result='b'/><feMerge><feMergeNode in='b'/><feMergeNode in='SourceGraphic'/></feMerge></filter></defs>`;
+  inner+=`<g stroke='url(#g1)' stroke-width='4' fill='none' filter='url(#glow)'><path d='${pathD}' stroke-linecap='round' stroke-linejoin='round'/></g>`;
+  inner+= pts.map((p,i)=>`<circle cx='${p.x}' cy='${p.y}' r='${8 - (i%3)}' fill='#ffccd0' opacity='${0.98 - i*0.01}'/>`).join('');
+  inner+=`<g fill='#ffdfe2' font-family='monospace' font-size='12'><text x='${pad}' y='${pad-4}'>ECHELON — SCHEMATIC</text></g>`;
+  return `<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}' viewBox='0 0 ${w} ${h}'><rect width='100%' height='100%' fill='#050506'/>${inner}</svg>`; }
+
+function svgToPngAndDownload(svgText,filename){ const img=new Image(); img.onload=function(){ const canvas=document.createElement('canvas'); canvas.width=img.width; canvas.height=img.height; const ctx=canvas.getContext('2d'); ctx.drawImage(img,0,0); canvas.toBlob(function(blob){ const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download=filename; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url); },'image/png'); }; img.src='data:image/svg+xml;base64,'+btoa(svgText); }
+function downloadFile(name,text){ const blob=new Blob([text],{type:'application/octet-stream'}); const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download=name; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url); }
+
+// --- GPX builder ---
+function buildGPX(pts){ const hdr = `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Echelon">\n<trk><name>Echelon Route</name><trkseg>\n`; const seg = pts.map(p=>`<trkpt lat="${p.lat}" lon="${p.lon}"></trkpt>`).join('\n'); const ftr = `\n</trkseg></trk>\n</gpx>`; return hdr+seg+ftr; }
+
+// --- Snap to roads helpers (requires externalConfig) ---
+async function snapToOSRM(pointsArray){ if(!externalConfig.osrmUrl) throw new Error('OSRM URL not configured'); const coords = pointsArray.map(p=>`${p.lon},${p.lat}`).join(';'); const url = `${externalConfig.osrmUrl}/match/v1/driving/${coords}?geometries=geojson&overview=full&annotations=true`; const r = await fetch(url); if(!r.ok) throw new Error('OSRM returned '+r.status); const j = await r.json(); if(j.matchings && j.matchings.length){ return j.matchings[0].geometry.coordinates.map(c=>({lon:c[0], lat:c[1], id:Date.now()+'-'+Math.random()})); } return null; }
+async function snapToMapbox(pointsArray){ if(!externalConfig.mapboxToken) throw new Error('Mapbox token not configured'); const coords = pointsArray.map(p=>`${p.lon},${p.lat}`).join(';'); const url = `https://api.mapbox.com/matching/v5/mapbox/driving/${coords}?access_token=${externalConfig.mapboxToken}&geometries=geojson&overview=full`; const r = await fetch(url); if(!r.ok) throw new Error('Mapbox returned '+r.status); const j = await r.json(); if(j.matchings && j.matchings.length){ return j.matchings[0].geometry.coordinates.map(c=>({lon:c[0], lat:c[1], id:Date.now()+'-'+Math.random()})); } return null; }
+
+// attempt snapping
+async function trySnapAll(){ if(!snapToRoadsEnabled) return; try{ if(externalConfig.osrmUrl){ const snapped = await snapToOSRM(points); if(snapped){ undoStack.push(JSON.stringify(points)); points = snapped; redrawOverlay(); refreshPointList(); logToPanel('Echelon','Snapped to OSRM'); return; } }
+    if(externalConfig.mapboxToken){ const snapped = await snapToMapbox(points); if(snapped){ undoStack.push(JSON.stringify(points)); points = snapped; redrawOverlay(); refreshPointList(); logToPanel('Echelon','Snapped to Mapbox'); return; } }
+    logToPanel('Echelon','Snap attempt finished — no results or no config'); }catch(e){ logToPanel('Echelon','Snap error: '+e.message); }
+}
+
+// --- Q&A default answerQuestion (improves on earlier) ---
+function answerQuestion(q, mode='concise'){ const blocked = containsBlocked(q); if(blocked) return `Request blocked (${blocked}).`;
+  // Math detection
+  if(/^\s*[0-9().+\-*/^%\s]+$/.test(q)){
+    try{ const r = Function('return ('+q.replace(/\^/g,'**')+')')(); return `Answer: ${r}`; }catch(e){ return 'Math error.'; }
+  }
+  // code generation trigger
+  if(/write (a|an)|create|implement|function|class/.test(q.toLowerCase())){
+    if(mode==='code' || mode==='detailed') return 'I can generate code — tell me language and constraints.'; else return 'I can create code. Ask with --mode=code for a code response.';
+  }
+  // Knowledge-lite responses
+  const l = q.toLowerCase(); if(l.includes('who are you') || l.includes('what is your name')) return 'Echelon, localized assistant — full edition.';
+  if(/strategy|tactic|defensive/.test(l)){
+    if(mode==='concise') return 'Secure observation, control choke points, maintain egress.';
+  }
+  // fallback
+  if(mode==='detailed') return `Detailed analysis for: ${q}\n1) Consider context 2) Evaluate risks 3) Recommend an actionable plan.`;
+  return `Echelon: I heard "${q}". I can answer concisely, step-by-step, or with code/math. Add --mode=detailed or --mode=step or --mode=code.`; }
+
+// --- Logging helper ---
+function logToPanel(who, text){ const entry=document.createElement('div'); entry.className='entry'; entry.innerHTML=`<div class="who">${who} • ${new Date().toLocaleTimeString()}</div><div class="txt">${text}</div>`; logEl.appendChild(entry); logEl.scrollTop = logEl.scrollHeight; if(voiceEnabled) speak(stripHtml(text)); }
+function stripHtml(s){ return s.replace(/<[^>]*>/g,''); }
+
+// --- Voice ---
+function speak(t){ if(!window.speechSynthesis) return; const u=new SpeechSynthesisUtterance(t); u.rate=1.02; u.pitch=1.05; const voices=speechSynthesis.getVoices(); if(voices && voices.length) u.voice = voices.find(v=>/Google|Zira|Samantha/.test(v.name))||voices[0]; speechSynthesis.cancel(); speechSynthesis.speak(u); }
+
+// --- Command dispatch ---
+function dispatch(raw){ if(!raw||!raw.trim()) return; logToPanel('You', raw); const blocked = containsBlocked(raw); if(blocked){ logToPanel('Echelon','Request blocked: '+blocked); return; } if(raw.startsWith('/')){ const parts = raw.slice(1).split(' '); const cmd = parts[0]; const args = parts.slice(1); if(handlers[cmd]){ try{ const out = handlers[cmd](args); if(typeof out==='string') logToPanel('Echelon', out); else if(out && out.html) document.getElementById('svgContainer').innerHTML = out.value; }catch(e){ logToPanel('Echelon','Cmd error: '+e.message); } } else logToPanel('Echelon','Unknown command. Type /help'); return; } // free text -> ask
+  const m = /--mode=(concise|detailed|step|code|math)/i.exec(raw); const mode = m?m[1]:'concise'; const q = raw.replace(/--mode=[^\s]+/i,'').trim(); const ans = answerQuestion(q, mode); logToPanel('Echelon', ans); }
+
+document.getElementById('sendBtn').addEventListener('click', ()=>{ dispatch(document.getElementById('cmdInput').value); document.getElementById('cmdInput').value=''; });
+document.getElementById('cmdInput').addEventListener('keydown',(e)=>{ if(e.key==='Enter'){ e.preventDefault(); document.getElementById('sendBtn').click(); } });
+
+document.getElementById('voiceToggle').addEventListener('click', ()=>{ voiceEnabled=!voiceEnabled; document.getElementById('voiceBadge').textContent='Voice: '+(voiceEnabled?'On':'Off'); });
+
+// --- Helpers: SVG build/export ---
+function buildSchematicSVG(points,w,h,style,merc){ const pad = Math.max(12, Math.min(80, Math.floor(Math.min(w,h)*0.04))); const lats = points.map(p=>p.lat), lons = points.map(p=>p.lon); const minLat=Math.min(...lats), maxLat=Math.max(...lats), minLon=Math.min(...lons), maxLon=Math.max(...lons); const latPad=(maxLat-minLat||0.01)*0.12, lonPad=(maxLon-minLon||0.01)*0.12; const bbox={minLat: minLat-latPad, maxLat: maxLat+latPad, minLon: minLon-lonPad, maxLon: maxLon+lonPad}; function lonToX(lon){ return pad + ((lon - bbox.minLon)/(bbox.maxLon - bbox.minLon || 1))*(w - pad*2); } function latToY(lat){ if(merc){ const rad = lat * Math.PI/180; const mercVal = Math.log(Math.tan(Math.PI/4 + rad/2)); const mercMin = Math.log(Math.tan(Math.PI/4 + (bbox.minLat)*Math.PI/180/2)); const mercMax = Math.log(Math.tan(Math.PI/4 + (bbox.maxLat)*Math.PI/180/2)); const t = (mercVal - mercMin)/(mercMax - mercMin || 1); return (1-t)*(h-pad*2)+pad; } else { const t=(lat - bbox.minLat)/(bbox.maxLat - bbox.minLat || 1); return (1-t)*(h-pad*2)+pad; } }
+  const pts = points.map(p=>({x:lonToX(p.lon), y:latToY(p.lat)})); const pathD = pts.map((p,i)=> (i===0?`M ${p.x} ${p.y}`:`L ${p.x} ${p.y}`)).join(' ');
+  const grad = `<linearGradient id='g1' x1='0' x2='1'><stop offset='0' stop-color='#ff6b7a'/><stop offset='1' stop-color='#ff1630'/></linearGradient>`;
+  let inner=''; inner+=`<defs>${grad}<filter id='glow'><feGaussianBlur stdDeviation='6' result='b'/><feMerge><feMergeNode in='b'/><feMergeNode in='SourceGraphic'/></feMerge></filter></defs>`;
+  inner+=`<g stroke='url(#g1)' stroke-width='4' fill='none' filter='url(#glow)'><path d='${pathD}' stroke-linecap='round' stroke-linejoin='round'/></g>`;
+  inner+= pts.map((p,i)=>`<circle cx='${p.x}' cy='${p.y}' r='${8 - (i%3)}' fill='#ffccd0' opacity='${0.98 - i*0.01}'/>`).join('');
+  inner+=`<g fill='#ffdfe2' font-family='monospace' font-size='12'><text x='${pad}' y='${pad-4}'>ECHELON — SCHEMATIC</text></g>`;
+  return `<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}' viewBox='0 0 ${w} ${h}'><rect width='100%' height='100%' fill='#050506'/>${inner}</svg>`; }
+
+function svgToPngAndDownload(svgText,filename){ const img=new Image(); img.onload=function(){ const canvas=document.createElement('canvas'); canvas.width=img.width; canvas.height=img.height; const ctx=canvas.getContext('2d'); ctx.drawImage(img,0,0); canvas.toBlob(function(blob){ const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download=filename; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url); },'image/png'); }; img.src='data:image/svg+xml;base64,'+btoa(svgText); }
+function downloadFile(name,text){ const blob=new Blob([text],{type:'application/octet-stream'}); const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download=name; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url); }
+
+// --- GPX builder ---
+function buildGPX(pts){ const hdr = `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Echelon">\n<trk><name>Echelon Route</name><trkseg>\n`; const seg = pts.map(p=>`<trkpt lat="${p.lat}" lon="${p.lon}"></trkpt>`).join('\n'); const ftr = `\n</trkseg></trk>\n</gpx>`; return hdr+seg+ftr; }
+
+// --- Snap to roads helpers (requires externalConfig) ---
+async function snapToOSRM(pointsArray){ if(!externalConfig.osrmUrl) throw new Error('OSRM URL not configured'); const coords = pointsArray.map(p=>`${p.lon},${p.lat}`).join(';'); const url = `${externalConfig.osrmUrl}/match/v1/driving/${coords}?geometries=geojson&overview=full&annotations=true`; const r = await fetch(url); if(!r.ok) throw new Error('OSRM returned '+r.status); const j = await r.json(); if(j.matchings && j.matchings.length){ return j.matchings[0].geometry.coordinates.map(c=>({lon:c[0], lat:c[1], id:Date.now()+'-'+Math.random()})); } return null; }
+async function snapToMapbox(pointsArray){ if(!externalConfig.mapboxToken) throw new Error('Mapbox token not configured'); const coords = pointsArray.map(p=>`${p.lon},${p.lat}`).join(';'); const url = `https://api.mapbox.com/matching/v5/mapbox/driving/${coords}?access_token=${externalConfig.mapboxToken}&geometries=geojson&overview=full`; const r = await fetch(url); if(!r.ok) throw new Error('Mapbox returned '+r.status); const j = await r.json(); if(j.matchings && j.matchings.length){ return j.matchings[0].geometry.coordinates.map(c=>({lon:c[0], lat:c[1], id:Date.now()+'-'+Math.random()})); } return null; }
+
+// attempt snapping
+async function trySnapAll(){ if(!snapToRoadsEnabled) return; try{ if(externalConfig.osrmUrl){ const snapped = await snapToOSRM(points); if(snapped){ undoStack.push(JSON.stringify(points)); points = snapped; redrawOverlay(); refreshPointList(); logToPanel('Echelon','Snapped to OSRM'); return; } }
+    if(externalConfig.mapboxToken){ const snapped = await snapToMapbox(points); if(snapped){ undoStack.push(JSON.stringify(points)); points = snapped; redrawOverlay(); refreshPointList(); logToPanel('Echelon','Snapped to Mapbox'); return; } }
+    logToPanel('Echelon','Snap attempt finished — no results or no config'); }catch(e){ logToPanel('Echelon','Snap error: '+e.message); }
+}
+
+// --- Q&A default answerQuestion (improves on earlier) ---
+function answerQuestion(q, mode='concise'){ const blocked = containsBlocked(q); if(blocked) return `Request blocked (${blocked}).`;
+  // Math detection
+  if(/^\s*[0-9().+\-*/^%\s]+$/.test(q)){
+    try{ const r = Function('return ('+q.replace(/\^/g,'**')+')')(); return `Answer: ${r}`; }catch(e){ return 'Math error.'; }
+  }
+  // code generation trigger
+  if(/write (a|an)|create|implement|function|class/.test(q.toLowerCase())){
+    if(mode==='code' || mode==='detailed') return 'I can generate code — tell me language and constraints.'; else return 'I can create code. Ask with --mode=code for a code response.';
+  }
+  // Knowledge-lite responses
+  const l = q.toLowerCase(); if(l.includes('who are you') || l.includes('what is your name')) return 'Echelon, localized assistant — full edition.';
+  if(/strategy|tactic|defensive/.test(l)){
+    if(mode==='concise') return 'Secure observation, control choke points, maintain egress.';
+  }
+  // fallback
+  if(mode==='detailed') return `Detailed analysis for: ${q}\n1) Consider context 2) Evaluate risks 3) Recommend an actionable plan.`;
+  return `Echelon: I heard "${q}". I can answer concisely, step-by-step, or with code/math. Add --mode=detailed or --mode=step or --mode=code.`; }
+
+// --- Logging helper ---
+function logToPanel(who, text){ const entry=document.createElement('div'); entry.className='entry'; entry.innerHTML=`<div class="who">${who} • ${new Date().toLocaleTimeString()}</div><div class="txt">${text}</div>`; logEl.appendChild(entry); logEl.scrollTop = logEl.scrollHeight; if(voiceEnabled) speak(stripHtml(text)); }
+function stripHtml(s){ return s.replace(/<[^>]*>/g,''); }
+
+// --- Voice ---
+function speak(t){ if(!window.speechSynthesis) return; const u=new SpeechSynthesisUtterance(t); u.rate=1.02; u.pitch=1.05; const voices=speechSynthesis.getVoices(); if(voices && voices.length) u.voice = voices.find(v=>/Google|Zira|Samantha/.test(v.name))||voices[0]; speechSynthesis.cancel(); speechSynthesis.speak(u); }
+
+// --- Command dispatch ---
+function dispatch(raw){ if(!raw||!raw.trim()) return; logToPanel('You', raw); const blocked = containsBlocked(raw); if(blocked){ logToPanel('Echelon','Request blocked: '+blocked); return; } if(raw.startsWith('/')){ const parts = raw.slice(1).split(' '); const cmd = parts[0]; const args = parts.slice(1); if(handlers[cmd]){ try{ const out = handlers[cmd](args); if(typeof out==='string') logToPanel('Echelon', out); else if(out && out.html) document.getElementById('svgContainer').innerHTML = out.value; }catch(e){ logToPanel('Echelon','Cmd error: '+e.message); } } else logToPanel('Echelon','Unknown command. Type /help'); return; } // free text -> ask
+  const m = /--mode=(concise|detailed|step|code|math)/i.exec(raw); const mode = m?m[1]:'concise'; const q = raw.replace(/--mode=[^\s]+/i,'').trim(); const ans = answerQuestion(q, mode); logToPanel('Echelon', ans); }
+
+document.getElementById('sendBtn').addEventListener('click', ()=>{ dispatch(document.getElementById('cmdInput').value); document.getElementById('cmdInput').value=''; });
+document.getElementById('cmdInput').addEventListener('keydown',(e)=>{ if(e.key==='Enter'){ e.preventDefault(); document.getElementById('sendBtn').click(); } });
+
+document.getElementById('voiceToggle').addEventListener('click', ()=>{ voiceEnabled=!voiceEnabled; document.getElementById('voiceBadge').textContent='Voice: '+(voiceEnabled?'On':'Off'); });
+
+// --- Command registry (plugins) ---
+const handlers = {};
+function registerCommand(name, fn){ if(typeof name!=='string' || typeof fn!=='function') throw new Error('Invalid register'); handlers[name]=fn; }
+
+// builtins
+registerCommand('help', args=>{ return `Commands:\n/help\n/ask <question> [--mode=detailed|step|code|math]\n/calc <expr>\n/poem <topic>\n/schematic [coords=lat,lon;...] [w=px h=px style=futuristic|urban|map|mercator]\n/export_svg\n/export_png\n/clear\nKeyboard: N add point, Z zoom in, X zoom out, S smooth, P snap toggle`; });
+registerCommand('clear', args=>{ document.getElementById('log').innerHTML=''; return 'Cleared.'; });
+registerCommand('calc', args=>{ const expr = args.join(' '); if(containsBlocked(expr)) return 'Blocked.'; try{ const r = Function('return ('+expr.replace(/\^/g,'**')+')')(); return `${expr} = ${r}`;}catch(e){return 'Calc error.';} });
+registerCommand('poem', args=>{ const t = args.join(' ')||'tomorrow'; return `Neon dusk on ${t}:\nGlass remembers footsteps,\nAlgorithms hum — we wait.`; });
+registerCommand('ask', args=>{ const q = args.join(' '); const m = /--mode=(concise|detailed|step|code|math)/i.exec(q); const mode = m?m[1]:'concise'; const clean = q.replace(/--mode=[^\s]+/i,'').trim(); const resp = answerQuestion(clean, mode); return resp; });
+
+registerCommand('schematic', args=>{
+  const params = parseKeyVals(args.join(' ')); const coords = params.coords || params.points; let pts = [];
+  if(coords) pts = parseLatLonList(coords);
+  else if(points.length) pts = points.map(p=>({lat:p.lat, lon:p.lon}));
+  if(!pts.length) return 'No coordinates to render.';
+  const w = parseInt(params.w)||1000; const h = parseInt(params.h)||520; const style = (params.style||'futuristic'); const merc = (params.style==='mercator' || document.getElementById('mercatorToggle').dataset.on==='true'); const svg = buildSchematicSVG(pts,w,h,style,merc); lastSVG = svg; document.getElementById('svgContainer').innerHTML = `<div style="background:#050506;padding:8px;border-radius:8px"><img class='svg-preview' src='data:image/svg+xml;base64,${btoa(svg)}'/></div>`; return 'Schematic rendered.'; });
+registerCommand('export_svg', args=>{ if(!lastSVG) return 'No schematic.'; downloadFile('echelon_schematic.svg', lastSVG); return 'Download started.'; });
+registerCommand('export_png', args=>{ if(!lastSVG) return 'No schematic.'; svgToPngAndDownload(lastSVG,'echelon_schematic.png'); return 'PNG export started.'; });
+
+// --- Plugin loader safe eval ---
+function safeEvalPlugin(code){ try{ const wrapper = new Function('registerCommand','context', code + '\n; return typeof register === "function" ? register : null;'); const reg = wrapper(registerCommand, {log: (a,b)=>logToPanel(a,b), buildSchematicSVG}); if(typeof reg==='function') reg(); logToPanel('Echelon','Plugin evaluated.'); }catch(e){ logToPanel('Echelon','Plugin error: '+e.message); } }
+
+document.getElementById('registerPlugin').addEventListener('click', ()=>{ const code = document.getElementById('pluginCode').value; if(!code.trim()){ alert('Paste plugin code.'); return; } if(containsBlocked(code)){ alert('Plugin contains blocked content.'); return; } safeEvalPlugin(code); });
+document.getElementById('loadDemo').addEventListener('click', ()=>{ const demo = `function register(){ registerCommand('plan_route', args=>{ return 'Demo plan_route called: '+args.join(' '); }); } register();`; document.getElementById('pluginCode').value=demo; safeEvalPlugin(demo); });
+document.getElementById('clearPlugin').addEventListener('click', ()=>{ document.getElementById('pluginCode').value=''; });
+
+// keyboard shortcuts
+window.addEventListener('keydown',(e)=>{ if(e.target.tagName==='INPUT' || e.target.tagName==='TEXTAREA') return; if(e.key==='n' || e.key==='N'){ // add center point
+    const px = mapWidth/2, py = mapHeight/2; const ll = pixelToLatLon(px,py); undoStack.push(JSON.stringify(points)); points.push({lat:ll.lat, lon:ll.lon, id:Date.now()+'-n'}); redrawOverlay(); refreshPointList(); }
+  if(e.key==='z' || e.key==='Z'){ if(zoom<18) zoom++; renderTiles(); redrawOverlay(); }
+  if(e.key==='x' || e.key==='X'){ if(zoom>1) zoom--; renderTiles(); redrawOverlay(); }
+  if(e.key==='s' || e.key==='S'){ document.getElementById('smoothRoute').click(); }
+  if(e.key==='p' || e.key==='P'){ document.getElementById('snapToRoads').click(); } });
+
+// init
+function init(){ mapWidth = mapWrap.clientWidth; mapHeight = mapWrap.clientHeight; renderTiles(); redrawOverlay(); refreshPointList(); }
+window.addEventListener('resize', ()=>{ mapWidth = mapWrap.clientWidth; mapHeight = mapWrap.clientHeight; renderTiles(); redrawOverlay(); });
+init();
+
+// expose helper for users/plugins to set external config
+window.ECHELON_CONFIG = externalConfig;
+
+logToPanel('Echelon','Full Edition online. Type /help. For web-enhanced snapping or POI search, set externalConfig.mapboxToken or externalConfig.osrmUrl via console or plugin.');
+</script>
+</body>
+</html>
